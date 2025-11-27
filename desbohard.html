@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>VEET — Dashboard (Desbohard)</title>
+<link rel="stylesheet" href="Style/style.css">
+<style>
+/* Small overrides so the page looks good if style.css exists; otherwise it's still usable */
+.veet-wrap{max-width:1100px;margin:30px auto;padding:22px;background:linear-gradient(180deg, rgba(255,255,255,0.02), transparent);border-radius:10px}
+.veet-row{display:flex;gap:18px}
+.veet-card{flex:1;padding:16px;background:rgba(0,0,0,0.25);border-radius:10px}
+.label{font-size:13px;color:#bfc9d9;margin-bottom:6px;display:block}
+.input, textarea, select{width:100%;padding:10px;border-radius:8px;border:1px solid rgba(255,255,255,0.04);background:transparent;color:#e6eef6}
+.btn{display:inline-block;padding:10px 14px;border-radius:8px;background:#6e00ff;color:white;border:0;cursor:pointer}
+.small{font-size:13px;color:#9aa4b2}
+.panel-list{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+.panel-item{display:flex;gap:8px;align-items:center;background:rgba(255,255,255,0.02);padding:8px;border-radius:8px}
+.actions{display:flex;gap:8px;margin-top:10px}
+.notice{font-size:13px;color:#9aa4b2;margin-top:10px}
+</style>
+</head>
+<body style="background:#071021;color:#e6eef6;font-family:Inter,system-ui,Arial;padding:20px">
+<div class="veet-wrap">
+  <header style="display:flex;align-items:center;gap:12px;margin-bottom:12px">
+    <img src="Dashboard/src/public/img/VEET.png" width="48" alt="VEET">
+    <div>
+      <h2 style="margin:0">VEET — Panel de configuración</h2>
+      <div class="small">Método: Enviar configuración al Webhook que el usuario indique</div>
+    </div>
+  </header>
+
+  <div class="veet-row">
+    <div class="veet-card">
+      <h3>Conexión</h3>
+      <label class="label">Incoming Webhook (debe ser una URL de webhook de Discord)</label>
+      <input id="webhook" class="input" placeholder="https://discord.com/api/webhooks/..." />
+      <label class="label" style="margin-top:8px">Canal destino (link) — opcional</label>
+      <input id="channelLink" class="input" placeholder="https://discord.com/channels/GUILDID/CHANNELID" />
+      <div class="notice">La dashboard enviará un mensaje con el formato <code>!veetcfg &lt;base64&gt;</code> al webhook indicado. Tu bot debe escuchar ese mensaje y aplicar la configuración.</div>
+
+      <div class="actions">
+        <button id="saveConn" class="btn">Guardar conexión (Local)</button>
+        <button id="loadConn" class="btn" style="background:#222">Cargar</button>
+      </div>
+    </div>
+
+    <div class="veet-card" style="max-width:360px">
+      <h3>Preview</h3>
+      <pre id="preview" style="white-space:pre-wrap;background:rgba(0,0,0,0.25);padding:12px;border-radius:8px;min-height:140px"></pre>
+      <div class="actions">
+        <button id="copyJson" class="btn" style="background:#2b2b2b">Copiar JSON</button>
+        <button id="testSend" class="btn">Enviar test</button>
+      </div>
+      <div id="status" class="small" style="margin-top:8px"></div>
+    </div>
+  </div>
+
+  <div style="height:14px"></div>
+
+  <div class="veet-row">
+    <div class="veet-card" style="flex:1.6">
+      <h3>Configuración del sistema de tickets</h3>
+
+      <label class="label">Categoría donde se crearán los tickets (ID)</label>
+      <input id="categoria" class="input" placeholder="Ej: 123456789012345678" />
+
+      <label class="label" style="margin-top:8px">Canal de logs (ID)</label>
+      <input id="logs" class="input" placeholder="ID canal logs" />
+
+      <label class="label" style="margin-top:8px">Canal de transcripciones (ID)</label>
+      <input id="logsTrans" class="input" placeholder="ID canal transcripciones" />
+
+      <label class="label" style="margin-top:8px">Roles de staff (IDs separados por | )</label>
+      <input id="roles" class="input" placeholder="idRol1|idRol2" />
+
+      <label class="label" style="margin-top:8px">Nombre del ticket (plantilla)</label>
+      <input id="nameTicket" class="input" placeholder="ticket-de-{name-user}" />
+
+      <label class="label" style="margin-top:8px">Activar transcripciones</label>
+      <select id="transcript" class="input">
+        <option value="desactivado">Desactivado</option>
+        <option value="activar">Activado</option>
+      </select>
+
+      <label class="label" style="margin-top:8px">Token del transcript (opcional)</label>
+      <input id="token" class="input" placeholder="token-para-transcript (si aplica)" />
+
+      <label class="label" style="margin-top:8px">Color del embed (hex sin #)</label>
+      <input id="color" class="input" placeholder="6e00ff" />
+
+      <label class="label" style="margin-top:8px">Límite de tickets por usuario (0 = desactivado)</label>
+      <input id="limitUser" type="number" class="input" placeholder="Ej: 3" />
+
+      <label class="label" style="margin-top:8px">Mensaje de bienvenida del ticket</label>
+      <textarea id="welcomeMsg" class="input" placeholder="¡Hola, abre tu ticket aquí!"></textarea>
+
+      <div style="height:8px"></div>
+      <h4>Panels</h4>
+      <div class="panel-list" id="panels"></div>
+      <div style="height:8px"></div>
+      <button id="addPanel" class="btn" style="background:#222">+ Agregar panel</button>
+    </div>
+
+    <div class="veet-card">
+      <h3>Acciones</h3>
+      <div style="display:flex;flex-direction:column;gap:8px">
+        <button id="sendConfig" class="btn">Enviar configuración al webhook</button>
+        <button id="saveLocal" class="btn" style="background:#2b2b2b">Guardar en LocalStorage</button>
+        <button id="loadLocal" class="btn" style="background:#2b2b2b">Cargar desde LocalStorage</button>
+        <button id="clearLocal" class="btn" style="background:#6e0000">Borrar almacenamiento local</button>
+      </div>
+      <div class="notice" style="margin-top:10px">
+        <b>Importante:</b> Se enviará un mensaje al webhook con el formato <code>!veetcfg &lt;base64&gt;</code>. El bot debe leer ese mensaje y aplicar la configuración.
+      </div>
+    </div>
+  </div>
+
+  <footer style="margin-top:12px" class="small">VEET • Dashboard — Método Webhook • Guardado local activado</footer>
+</div>
+
+<script>
+// Dashboard script: guarda en localStorage, arma JSON y envía al webhook indicado (como contenido: !veetcfg <b64>)
+(() => {
+  const $ = id => document.getElementById(id);
+
+  const panelsEl = $('panels');
+  const addPanelBtn = $('addPanel');
+  const saveLocalBtn = $('saveLocal');
+  const loadLocalBtn = $('loadLocal');
+  const clearLocalBtn = $('clearLocal');
+  const sendConfigBtn = $('sendConfig');
+  const webhookInput = $('webhook');
+  const channelLinkInput = $('channelLink');
+  const preview = $('preview');
+  const testSend = $('testSend');
+  const status = $('status');
+  const saveConn = $('saveConn');
+  const loadConn = $('loadConn');
+  const copyJson = $('copyJson');
+
+  function createPanelData(data){
+    const id = data?.id || ('p'+Math.random().toString(36).slice(2,7));
+    const wrapper = document.createElement('div');
+    wrapper.className = 'panel-item';
+    wrapper.dataset.id = id;
+    wrapper.innerHTML = `
+      <input class="input" data-field="name" placeholder="Nombre panel" style="width:120px" value="${data?.name||'Panel'}">
+      <input class="input" data-field="emoji" placeholder="Emoji" style="width:60px" value="${data?.emoji||'🎫'}">
+      <input class="input" data-field="titulo" placeholder="Titulo" style="flex:1" value="${data?.titulo||'Titulo'}">
+      <button class="btn btn-remove" style="background:#2b2b2b">Eliminar</button>
+    `;
+    panelsEl.appendChild(wrapper);
+    wrapper.querySelector('.btn-remove').addEventListener('click', ()=>{ wrapper.remove(); refreshPreview(); });
+    wrapper.querySelectorAll('input').forEach(i => i.addEventListener('input', refreshPreview));
+    return wrapper;
+  }
+
+  addPanelBtn.addEventListener('click', ()=>{ createPanelData(); refreshPreview(); });
+
+  // default: if no panels, create 2
+  function ensurePanels(){ if(panelsEl.children.length===0){ createPanelData({name:'Soporte',emoji:'🆘',titulo:'Soporte'}); createPanelData({name:'Reclamos',emoji:'📣',titulo:'Reclamos'}); } }
+  ensurePanels();
+
+  function buildConfig(){
+    const panels = Array.from(panelsEl.children).map(el => ({
+      id: el.dataset.id,
+      name: el.querySelector('[data-field="name"]').value,
+      emoji: el.querySelector('[data-field="emoji"]').value,
+      titulo: el.querySelector('[data-field="titulo"]').value
+    }));
+    const cfg = {
+      categoria: $('categoria').value||'',
+      logs: $('logs').value||'',
+      logsTrans: $('logsTrans').value||'',
+      roles: $('roles').value||'',
+      nameTicket: $('nameTicket').value||'ticket-{name-user}',
+      transcripts: $('transcript').value||'desactivado',
+      token: $('token').value||'',
+      color: $('color').value||'000000',
+      limitUser: Number($('limitUser').value||0),
+      welcomeMsg: $('welcomeMsg').value||'',
+      panels: panels,
+      channelLink: channelLinkInput.value||''
+    };
+    return cfg;
+  }
+
+  function refreshPreview(){
+    const cfg = buildConfig();
+    preview.textContent = JSON.stringify(cfg, null, 2);
+    localStorage.setItem('veet_dashboard_cfg_v1', JSON.stringify(cfg));
+  }
+
+  // local actions
+  saveLocalBtn.addEventListener('click', ()=>{
+    const cfg = buildConfig();
+    localStorage.setItem('veet_dashboard_cfg_v1', JSON.stringify(cfg));
+    status.textContent = 'Guardado localmente.';
+    setTimeout(()=>status.textContent='',2500);
+  });
+  loadLocalBtn.addEventListener('click', ()=>{
+    const raw = localStorage.getItem('veet_dashboard_cfg_v1');
+    if(!raw){ status.textContent='No hay datos guardados.'; setTimeout(()=>status.textContent='',2000); return; }
+    const cfg = JSON.parse(raw);
+    $('categoria').value = cfg.categoria||'';
+    $('logs').value = cfg.logs||'';
+    $('logsTrans').value = cfg.logsTrans||'';
+    $('roles').value = cfg.roles||'';
+    $('nameTicket').value = cfg.nameTicket||'';
+    $('transcript').value = cfg.transcripts||'desactivado';
+    $('token').value = cfg.token||'';
+    $('color').value = cfg.color||'';
+    $('limitUser').value = cfg.limitUser||0;
+    $('welcomeMsg').value = cfg.welcomeMsg||'';
+    panelsEl.innerHTML='';
+    (cfg.panels||[]).forEach(p=>createPanelData(p));
+    refreshPreview();
+    status.textContent = 'Cargado.'; setTimeout(()=>status.textContent='',2000);
+  });
+  clearLocalBtn.addEventListener('click', ()=>{ localStorage.removeItem('veet_dashboard_cfg_v1'); status.textContent = 'LocalStorage borrado.'; setTimeout(()=>status.textContent='',2000); });
+
+  // connection save/load
+  saveConn.addEventListener('click', ()=>{
+    const data = { webhook: webhookInput.value, channelLink: channelLinkInput.value };
+    localStorage.setItem('veet_dashboard_conn_v1', JSON.stringify(data));
+    status.textContent='Conexión guardada.'; setTimeout(()=>status.textContent='',2000);
+  });
+  loadConn.addEventListener('click', ()=>{
+    const raw = localStorage.getItem('veet_dashboard_conn_v1');
+    if(!raw){ status.textContent='No hay conexión guardada.'; setTimeout(()=>status.textContent='',2000); return; }
+    const d = JSON.parse(raw);
+    webhookInput.value = d.webhook||'';
+    channelLinkInput.value = d.channelLink||'';
+    status.textContent='Conexión cargada.'; setTimeout(()=>status.textContent='',2000);
+  });
+
+  // send to webhook as content: !veetcfg <base64>
+  async function sendToWebhook(sendAsBase64=true, action='set_config'){
+    const webhook = webhookInput.value.trim();
+    if(!webhook){ status.textContent='Introduce una URL de webhook.'; return; }
+    const cfg = buildConfig();
+    const payloadToBot = { action, payload: cfg, ts: Date.now() };
+    const b64 = btoa(JSON.stringify(payloadToBot));
+    const content = '!veetcfg ' + b64;
+    status.textContent = 'Enviando...';
+    try{
+      const res = await fetch(webhook, {
+        method:'POST',
+        headers: { 'Content-Type':'application/json' },
+        body: JSON.stringify({ content })
+      });
+      if(res.ok){ status.textContent = 'Enviado correctamente.'; } else { status.textContent = 'Error al enviar: ' + res.status; }
+    }catch(e){ status.textContent = 'Error: ' + e.message; }
+    setTimeout(()=>status.textContent='',3000);
+  }
+
+  sendConfigBtn.addEventListener('click', ()=> sendToWebhook(true,'set_config'));
+  testSend.addEventListener('click', ()=> sendToWebhook(true,'test'));
+
+  // copy JSON
+  copyJson.addEventListener('click', ()=>{
+    navigator.clipboard.writeText(preview.textContent||'').then(()=>{ status.textContent='JSON copiado'; setTimeout(()=>status.textContent='',1500); });
+  });
+
+  // initialize preview with saved data if exists
+  (function init(){
+    const raw = localStorage.getItem('veet_dashboard_cfg_v1');
+    if(raw){ try{ const cfg = JSON.parse(raw); $('categoria').value = cfg.categoria||''; $('logs').value = cfg.logs||''; $('logsTrans').value = cfg.logsTrans||''; $('roles').value = cfg.roles||''; $('nameTicket').value = cfg.nameTicket||''; $('color').value = cfg.color||''; $('limitUser').value = cfg.limitUser||0; $('welcomeMsg').value = cfg.welcomeMsg||''; panelsEl.innerHTML=''; (cfg.panels||[]).forEach(p=>createPanelData(p)); }catch(e){} }
+    const connRaw = localStorage.getItem('veet_dashboard_conn_v1');
+    if(connRaw){ try{ const c = JSON.parse(connRaw); webhookInput.value = c.webhook||''; channelLinkInput.value = c.channelLink||''; }catch(e){} }
+    refreshPreview();
+  })();
+
+  // refresh when inputs change
+  document.querySelectorAll('input,textarea,select').forEach(i=>i.addEventListener('input', refreshPreview));
+})();
+</script>
+</body>
+</html>
